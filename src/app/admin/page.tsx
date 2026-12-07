@@ -137,7 +137,7 @@ export default async function AdminOverviewPage() {
                   <td className="py-3">{tx.type}<div className="text-xs text-muted">{formatDateTime(tx.createdAt)} · {tx.reference ?? "no reference"}</div></td>
                   <td>{tx.user.name}<div className="text-xs text-muted">{tx.user.email}</div></td>
                   <td>{formatCurrency(tx.amount)}</td><td>{tx.status}</td>
-                  <td><form action={updateTransactionStatus} className="flex gap-2"><input type="hidden" name="id" value={tx.id}/><select name="status" defaultValue={tx.status} className="h-9 rounded-lg border border-border bg-surface px-2 text-sm"><option>PENDING</option><option>COMPLETED</option><option>FAILED</option></select><Button size="sm" type="submit">Update</Button></form></td>
+                  <td>{tx.type === "DEPOSIT" ? <span className="text-xs text-muted">Review in Transactions &amp; Deposits</span> : <form action={updateTransactionStatus} className="flex gap-2"><input type="hidden" name="id" value={tx.id}/><select name="status" defaultValue={tx.status} className="h-9 rounded-lg border border-border bg-surface px-2 text-sm"><option>PENDING</option><option>COMPLETED</option><option>FAILED</option></select><Button size="sm" type="submit">Update</Button></form>}</td>
                 </tr>
               ))}</tbody>
             </table>
