@@ -31,7 +31,7 @@ export async function adjustUserBalanceAction(
   await prisma.$transaction([
     prisma.portfolio.update({
       where: { userId },
-      data: { cashBalance: { increment: amount } },
+      data: { cashBalance: { increment: amount }, ...(amount > 0 ? { totalDeposited: { increment: amount } } : {}) },
     }),
     prisma.transaction.create({
       data: {
