@@ -1,6 +1,5 @@
 import { prisma } from "@/lib/prisma";
 import { toNumber } from "@/lib/format";
-import { STARTING_BALANCE } from "@/lib/constants";
 
 export async function getPortfolioOverview(userId: string) {
   const [portfolio, investments, openTrades] = await Promise.all([
@@ -122,7 +121,7 @@ export async function getPortfolioHistory(userId: string) {
 
   const currentValue = portfolio
     ? toNumber(portfolio.cashBalance)
-    : STARTING_BALANCE;
+    : 0;
 
   if (points.length === 0) {
     const now = new Date();
