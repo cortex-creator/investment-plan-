@@ -92,12 +92,9 @@ async function ensureLocalUser(email: string, name: string, password?: string) {
         },
         notifications: {
           create: {
-            type: "SUCCESS",
-            title: "Welcome",
-            message:
-              "Your account was created with a starting balance of $" +
-              STARTING_BALANCE.toLocaleString() +
-              ".",
+            type: "INFO",
+            title: "Welcome to Vantage",
+            message: "Your account is ready and starts with a zero balance. Submit a funding request when you are ready; an administrator will review and approve it before your balance is credited.",
           },
         },
       },
