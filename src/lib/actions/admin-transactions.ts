@@ -9,57 +9,71 @@ import { formatCurrency } from "@/lib/format";
 export async function approveDepositAction(transactionId: string) {
   await requireAdmin();
 
-  const tx = await prisma.transaction.findUnique({ where: { id: transactionId } });
-  if (!tx || tx.type !== "DEPOSIT" || tx.status !== "PENDING") return;
+  await prisma.$transaction(async (tx) => {
+    const deposit = await tx.transaction.findUnique({ where: { id: transactionId } });
+    if (!deposit || deposit.type !== "DEPOSIT" || deposit.status !== "PENDING") return;
 
-  await prisma.$transaction([
-    prisma.transaction.update({
-      where: { id: tx.id },
+    // Claim the pending request before crediting, preventing duplicate credits
+    // if two administrators approve it at nearly the same time.
+    const claimed = await tx.transaction.updateMany({
+      where: { id: deposit.id, type: "DEPOSIT", status: "PENDING" },
       data: { status: "COMPLETED" },
-    }),
-    prisma.portfolio.update({
-      where: { userId: tx.userId },
+    });
+    if (claimed.count !== 1) return;
+
+    await tx.portfolio.update({
+      where: { userId: deposit.userId },
       data: {
-        cashBalance: { increment: tx.amount },
-        totalDeposited: { increment: tx.amount },
+        cashBalance: { increment: deposit.amount },
+        totalDeposited: { increment: deposit.amount },
       },
-    }),
-    prisma.notification.create({
+    });
+
+    await tx.notification.create({
       data: {
-        userId: tx.userId,
+        userId: deposit.userId,
         type: "SUCCESS",
-        title: "Deposit confirmed",
-        message: `Your deposit of ${formatCurrency(tx.amount)} was confirmed and credited to your balance.`,
+        title: "Funding approved",
+        message: "Your funding request of " + formatCurrency(deposit.amount) +
+          " was approved and credited to your account.",
       },
-    }),
-  ]);
+    });
+  });
 
   revalidatePath("/admin/transactions");
+  revalidatePath("/admin");
   revalidatePath("/transactions");
   revalidatePath("/dashboard");
+  revalidatePath("/portfolio");
+  revalidatePath("/notifications");
 }
 
 export async function rejectDepositAction(transactionId: string) {
   await requireAdmin();
 
-  const tx = await prisma.transaction.findUnique({ where: { id: transactionId } });
-  if (!tx || tx.type !== "DEPOSIT" || tx.status !== "PENDING") return;
+  await prisma.$transaction(async (tx) => {
+    const deposit = await tx.transaction.findUnique({ where: { id: transactionId } });
+    if (!deposit || deposit.type !== "DEPOSIT" || deposit.status !== "PENDING") return;
 
-  await prisma.$transaction([
-    prisma.transaction.update({
-      where: { id: tx.id },
+    const claimed = await tx.transaction.updateMany({
+      where: { id: deposit.id, type: "DEPOSIT", status: "PENDING" },
       data: { status: "FAILED" },
-    }),
-    prisma.notification.create({
+    });
+    if (claimed.count !== 1) return;
+
+    await tx.notification.create({
       data: {
-        userId: tx.userId,
+        userId: deposit.userId,
         type: "WARNING",
-        title: "Deposit rejected",
-        message: `Your deposit request of ${formatCurrency(tx.amount)} was rejected by an administrator.`,
+        title: "Funding request declined",
+        message: "Your funding request of " + formatCurrency(deposit.amount) +
+          " was declined by an administrator. Please contact support if you need assistance.",
       },
-    }),
-  ]);
+    });
+  });
 
   revalidatePath("/admin/transactions");
+  revalidatePath("/admin");
   revalidatePath("/transactions");
+  revalidatePath("/notifications");
 }
