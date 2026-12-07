@@ -8,6 +8,7 @@ const navItems: NavItem[] = [
   { href: "/admin/assets", label: "Asset Prices" },
   { href: "/admin/market-events", label: "Market Activity" },
   { href: "/admin/transactions", label: "Transactions & Deposits" },
+  { href: "/notifications", label: "Notifications" },
   { href: "/admin/settings", label: "Platform Settings" },
 ];
 

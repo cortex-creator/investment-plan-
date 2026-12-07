@@ -4,7 +4,6 @@ export const PLATFORM_DISCLOSURE =
 export const ROLE_ADMIN = "ADMIN";
 export const ROLE_USER = "USER";
 
-export const STARTING_BALANCE = 10000;
 
 export const PLATFORM_SETTING_KEYS = {
   SITE_NAME: "site_name",

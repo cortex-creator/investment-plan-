@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/authz";
 import { prisma } from "@/lib/prisma";
-import { generateReference } from "@/lib/format";
+import { generateReference, formatCurrency } from "@/lib/format";
 
 const text = (v: FormDataEntryValue | null) => String(v ?? "").trim();
 const num = (v: FormDataEntryValue | null, fallback = 0) => {
@@ -82,6 +82,16 @@ export async function adjustBalance(formData: FormData) {
         reference: generateReference(type === "DEPOSIT" ? "ADMDEP" : "ADMWD"),
       },
     });
+    await tx.notification.create({
+      data: {
+        userId,
+        type: type === "DEPOSIT" ? "SUCCESS" : "WARNING",
+        title: type === "DEPOSIT" ? "Account funded by administrator" : "Balance adjustment",
+        message: "An administrator " + (type === "DEPOSIT" ? "credited " : "debited ") +
+          formatCurrency(amount) + " " + (type === "DEPOSIT" ? "to" : "from") +
+          " your account. " + (text(formData.get("description")) || ""),
+      },
+    });
   });
 
   revalidatePath("/admin"); revalidatePath("/dashboard"); revalidatePath("/portfolio"); revalidatePath("/transactions");
@@ -92,6 +102,10 @@ export async function updateTransactionStatus(formData: FormData) {
   const id = text(formData.get("id"));
   const status = text(formData.get("status"));
   if (!id || !["PENDING", "COMPLETED", "FAILED"].includes(status)) return;
+  const transaction = await prisma.transaction.findUnique({ where: { id }, select: { type: true } });
+  // Deposits must use the dedicated approval flow so status changes cannot
+  // bypass the balance credit and user notification.
+  if (!transaction || transaction.type === "DEPOSIT") return;
   await prisma.transaction.update({ where: { id }, data: { status: status as "PENDING" | "COMPLETED" | "FAILED" } });
   revalidatePath("/admin"); revalidatePath("/transactions");
 }
