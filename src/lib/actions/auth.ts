@@ -6,7 +6,7 @@ import { redirect } from "next/navigation";
 import { neonAuth } from "@/lib/auth/server";
 import { prisma } from "@/lib/prisma";
 import { signupSchema, loginSchema } from "@/lib/validation/auth";
-import { ROLE_USER, STARTING_BALANCE } from "@/lib/constants";
+import { ROLE_USER } from "@/lib/constants";
 
 export type FormState = {
   error?: string;
@@ -56,6 +56,15 @@ async function ensureLocalUser(email: string, name: string, password?: string) {
         })
       );
     }
+    // Repair legacy accounts without a portfolio without changing balances
+    // for users who already have one.
+    await withTimeout(
+      prisma.portfolio.upsert({
+        where: { userId: existing.id },
+        create: { userId: existing.id, cashBalance: 0, totalDeposited: 0 },
+        update: {},
+      })
+    );
     return existing;
   }
 
@@ -77,8 +86,8 @@ async function ensureLocalUser(email: string, name: string, password?: string) {
         roleId: role.id,
         portfolio: {
           create: {
-            cashBalance: STARTING_BALANCE,
-            totalDeposited: STARTING_BALANCE,
+            cashBalance: 0,
+            totalDeposited: 0,
           },
         },
         notifications: {
