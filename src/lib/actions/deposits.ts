@@ -25,29 +25,51 @@ export async function requestDepositAction(
   });
   const reference = generateReference(prefixSetting?.value ?? "DEP");
 
-  await prisma.$transaction([
-    prisma.transaction.create({
+  const adminUsers = await prisma.user.findMany({
+    where: { isActive: true, role: { name: "ADMIN" } },
+    select: { id: true },
+  });
+
+  await prisma.$transaction(async (tx) => {
+    await tx.transaction.create({
       data: {
         userId: user.id,
         type: "DEPOSIT",
         status: "PENDING",
         amount: parsed.data.amount,
         reference,
-        description: "Deposit request awaiting confirmation",
+        description: "Funding request awaiting administrator review",
       },
-    }),
-    prisma.notification.create({
+    });
+
+    await tx.notification.create({
       data: {
         userId: user.id,
         type: "INFO",
-        title: "Deposit request submitted",
-        message: `Your deposit request of $${parsed.data.amount.toLocaleString()} (ref ${reference}) is pending review.`,
+        title: "Funding request submitted",
+        message: "Your funding request of $" + parsed.data.amount.toLocaleString() +
+          " (ref " + reference + ") is pending administrator review.",
       },
-    }),
-  ]);
+    });
+
+    if (adminUsers.length > 0) {
+      await tx.notification.createMany({
+        data: adminUsers.map((admin) => ({
+          userId: admin.id,
+          type: "WARNING" as const,
+          title: "New funding request",
+          message: user.name + " (" + user.email + ") requested " +
+            parsed.data.amount.toLocaleString() + " USD. Reference: " + reference +
+            ". Review it in Transactions & Deposits.",
+        })),
+      });
+    }
+  });
 
   revalidatePath("/deposit");
   revalidatePath("/transactions");
+  revalidatePath("/admin/transactions");
+  revalidatePath("/notifications");
 
   return { success: true };
 }
